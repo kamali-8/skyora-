@@ -5,6 +5,53 @@ import type {
 } from "@/types/weather";
 
 const GEOCODING_API_URL = "https://geocoding-api.open-meteo.com/v1/search";
+const GEOCODING_CACHE_TTL_MS = 10 * 60 * 1000;
+const GEOCODING_CACHE_MAX_SIZE = 60;
+
+interface CacheEntry<T> {
+  value: T;
+  expiresAt: number;
+}
+
+const geocodingCache = new Map<string, CacheEntry<LocationResult[]>>();
+
+function normalizeCacheKey(query: string): string {
+  return query.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function setBoundedCache<T>(
+  map: Map<string, CacheEntry<T>>,
+  key: string,
+  value: T,
+  ttlMs: number,
+  maxSize: number
+): void {
+  if (map.has(key)) {
+    map.delete(key);
+  } else if (map.size >= maxSize) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey !== undefined) {
+      map.delete(oldestKey);
+    }
+  }
+  map.set(key, { value, expiresAt: Date.now() + ttlMs });
+}
+
+export function getCachedLocations(query: string): LocationResult[] | null {
+  const key = normalizeCacheKey(query);
+  if (key.length < 2) {
+    return null;
+  }
+  const entry = geocodingCache.get(key);
+  if (!entry) {
+    return null;
+  }
+  if (Date.now() > entry.expiresAt) {
+    geocodingCache.delete(key);
+    return null;
+  }
+  return entry.value;
+}
 
 function normalizeLocation(item: OpenMeteoGeocodingItem): LocationResult | null {
   if (
@@ -41,6 +88,11 @@ export async function searchLocations(
   const trimmed = query.trim();
   if (trimmed.length < 2) {
     return [];
+  }
+
+  const cached = getCachedLocations(trimmed);
+  if (cached !== null) {
+    return cached;
   }
 
   const url = new URL(GEOCODING_API_URL);
@@ -81,6 +133,13 @@ export async function searchLocations(
   }
 
   if (!Array.isArray(data.results)) {
+    setBoundedCache(
+      geocodingCache,
+      normalizeCacheKey(trimmed),
+      [],
+      GEOCODING_CACHE_TTL_MS,
+      GEOCODING_CACHE_MAX_SIZE
+    );
     return [];
   }
 
@@ -95,6 +154,14 @@ export async function searchLocations(
     seen.add(dedupeKey);
     locations.push(normalized);
   }
+
+  setBoundedCache(
+    geocodingCache,
+    normalizeCacheKey(trimmed),
+    locations,
+    GEOCODING_CACHE_TTL_MS,
+    GEOCODING_CACHE_MAX_SIZE
+  );
 
   return locations;
 }

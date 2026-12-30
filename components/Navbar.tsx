@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { Moon, Search, Sun } from "lucide-react";
 import type { TemperatureUnit } from "@/types/weather";
 
@@ -11,7 +12,7 @@ interface NavbarProps {
   onSearchFocus: () => void;
 }
 
-export function Navbar({
+export const Navbar = memo(function Navbar({
   unit,
   onUnitChange,
   theme,
@@ -114,4 +115,4 @@ export function Navbar({
       </div>
     </header>
   );
-}
+});

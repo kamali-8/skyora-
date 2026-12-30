@@ -7,6 +7,54 @@ import type {
 } from "@/types/weather";
 
 const FORECAST_API_URL = "https://api.open-meteo.com/v1/forecast";
+const FORECAST_CACHE_TTL_MS = 5 * 60 * 1000;
+const FORECAST_CACHE_MAX_SIZE = 40;
+
+interface CacheEntry<T> {
+  value: T;
+  expiresAt: number;
+}
+
+const forecastCache = new Map<string, CacheEntry<WeatherData>>();
+
+function getLocationCacheKey(location: LocationResult): string {
+  return `${location.latitude.toFixed(2)},${location.longitude.toFixed(2)},${location.timezone || "auto"}`;
+}
+
+function setBoundedForecastCache(key: string, value: WeatherData): void {
+  if (forecastCache.has(key)) {
+    forecastCache.delete(key);
+  } else if (forecastCache.size >= FORECAST_CACHE_MAX_SIZE) {
+    const oldestKey = forecastCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      forecastCache.delete(oldestKey);
+    }
+  }
+  forecastCache.set(key, {
+    value,
+    expiresAt: Date.now() + FORECAST_CACHE_TTL_MS,
+  });
+}
+
+export function getCachedWeatherForecast(location: LocationResult): WeatherData | null {
+  const key = getLocationCacheKey(location);
+  const entry = forecastCache.get(key);
+  if (!entry) {
+    return null;
+  }
+  if (Date.now() > entry.expiresAt) {
+    forecastCache.delete(key);
+    return null;
+  }
+  // Preserve requested location display metadata if matched by coordinates
+  return {
+    ...entry.value,
+    location: {
+      ...location,
+      timezone: entry.value.timezone,
+    },
+  };
+}
 
 function toFiniteNumber(value: unknown): number | null {
   if (typeof value !== "number" || !Number.isFinite(value)) {
@@ -51,8 +99,17 @@ function getHourPrefix(isoLocal: string | null): string | null {
 
 export async function fetchWeatherForecast(
   location: LocationResult,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options?: { bypassCache?: boolean }
 ): Promise<WeatherData> {
+  const cacheKey = getLocationCacheKey(location);
+  if (!options?.bypassCache) {
+    const cached = getCachedWeatherForecast(location);
+    if (cached) {
+      return cached;
+    }
+  }
+
   const url = new URL(FORECAST_API_URL);
   url.searchParams.set("latitude", String(location.latitude));
   url.searchParams.set("longitude", String(location.longitude));
@@ -98,6 +155,7 @@ export async function fetchWeatherForecast(
   url.searchParams.set("precipitation_unit", "mm");
   url.searchParams.set("timezone", location.timezone || "auto");
   url.searchParams.set("forecast_days", "7");
+  url.searchParams.set("forecast_hours", "24");
 
   let response: Response;
   try {
@@ -180,7 +238,7 @@ export async function fetchWeatherForecast(
     uvIndexMax: getArrayNumber(data.daily?.uv_index_max, idx),
   }));
 
-  return {
+  const result: WeatherData = {
     location: {
       ...location,
       timezone: resolvedTimezone,
@@ -205,4 +263,7 @@ export async function fetchWeatherForecast(
     hourly,
     daily,
   };
+
+  setBoundedForecastCache(cacheKey, result);
+  return result;
 }

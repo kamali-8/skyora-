@@ -1,3 +1,4 @@
+import { memo, useMemo } from "react";
 import { Droplets } from "lucide-react";
 import type { DailyForecastItem, TemperatureUnit } from "@/types/weather";
 import { formatForecastDay, formatRainProbability } from "@/utils/formatters";
@@ -10,18 +11,20 @@ interface WeeklyForecastProps {
   unit: TemperatureUnit;
 }
 
-export function WeeklyForecast({ items, unit }: WeeklyForecastProps) {
-  const validMins = items
-    .map((d) => d.tempMin)
-    .filter((v): v is number => v !== null && Number.isFinite(v));
-  const validMaxs = items
-    .map((d) => d.tempMax)
-    .filter((v): v is number => v !== null && Number.isFinite(v));
+export const WeeklyForecast = memo(function WeeklyForecast({ items, unit }: WeeklyForecastProps) {
+  const { weekMin, weekMax, weekSpan } = useMemo(() => {
+    const validMins = items
+      .map((d) => d.tempMin)
+      .filter((v): v is number => v !== null && Number.isFinite(v));
+    const validMaxs = items
+      .map((d) => d.tempMax)
+      .filter((v): v is number => v !== null && Number.isFinite(v));
 
-  const weekMin = validMins.length > 0 ? Math.min(...validMins) : null;
-  const weekMax = validMaxs.length > 0 ? Math.max(...validMaxs) : null;
-  const weekSpan =
-    weekMin !== null && weekMax !== null && weekMax > weekMin ? weekMax - weekMin : 1;
+    const min = validMins.length > 0 ? Math.min(...validMins) : null;
+    const max = validMaxs.length > 0 ? Math.max(...validMaxs) : null;
+    const span = min !== null && max !== null && max > min ? max - min : 1;
+    return { weekMin: min, weekMax: max, weekSpan: span };
+  }, [items]);
 
   return (
     <section
@@ -149,4 +152,4 @@ export function WeeklyForecast({ items, unit }: WeeklyForecastProps) {
       )}
     </section>
   );
-}
+});

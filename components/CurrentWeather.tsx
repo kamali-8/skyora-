@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Clock, Droplets, MapPin, RefreshCw } from "lucide-react";
 import type { TemperatureUnit, WeatherData } from "@/types/weather";
 import {
@@ -22,21 +22,22 @@ interface CurrentWeatherProps {
   onRefresh: () => void;
 }
 
-export function CurrentWeather({
+export const CurrentWeather = memo(function CurrentWeather({
   data,
   unit,
   isDefaultLocation,
   isRefreshing,
   onRefresh,
 }: CurrentWeatherProps) {
-  const [now, setNow] = useState<Date>(() => new Date());
+  const [now, setNow] = useState<Date>(() => new Date(data.fetchedAt));
 
   useEffect(() => {
+    setNow(new Date());
     const interval = window.setInterval(() => {
       setNow(new Date());
     }, 30_000);
     return () => window.clearInterval(interval);
-  }, []);
+  }, [data.fetchedAt]);
 
   const { current, location, daily, timezone } = data;
   const condition = getWeatherCodeInfo(current.weatherCode);
@@ -208,4 +209,4 @@ export function CurrentWeather({
       </div>
     </section>
   );
-}
+});

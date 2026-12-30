@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { memo, useRef } from "react";
 import { ChevronLeft, ChevronRight, Droplets, Wind } from "lucide-react";
 import type { HourlyForecastItem, TemperatureUnit } from "@/types/weather";
 import { formatHourlyLabel, formatRainProbability, formatWindSpeed } from "@/utils/formatters";
@@ -13,7 +13,7 @@ interface HourlyForecastProps {
   unit: TemperatureUnit;
 }
 
-export function HourlyForecast({ items, unit }: HourlyForecastProps) {
+export const HourlyForecast = memo(function HourlyForecast({ items, unit }: HourlyForecastProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   function scrollByAmount(direction: "left" | "right") {
@@ -141,4 +141,4 @@ export function HourlyForecast({ items, unit }: HourlyForecastProps) {
       )}
     </section>
   );
-}
+});

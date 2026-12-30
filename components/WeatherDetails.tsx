@@ -1,3 +1,4 @@
+import { memo } from "react";
 import {
   Cloud,
   Droplets,
@@ -63,7 +64,7 @@ function MetricCard({ icon, label, value, helper }: MetricCardProps) {
   );
 }
 
-export function WeatherDetails({ data }: WeatherDetailsProps) {
+export const WeatherDetails = memo(function WeatherDetails({ data }: WeatherDetailsProps) {
   const { current, daily } = data;
   const today = daily[0];
 
@@ -185,4 +186,4 @@ export function WeatherDetails({ data }: WeatherDetailsProps) {
       </div>
     </section>
   );
-}
+});

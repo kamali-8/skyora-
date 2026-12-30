@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Loader2, MapPin, Search, X } from "lucide-react";
-import { searchLocations } from "@/services/geocoding";
+import { getCachedLocations, searchLocations } from "@/services/geocoding";
 import type { LocationResult } from "@/types/weather";
 import { formatLocationSubtitle } from "@/utils/formatters";
 
@@ -63,6 +63,17 @@ export function SearchBar({
       return;
     }
 
+    const cached = getCachedLocations(trimmed);
+    if (cached !== null) {
+      requestIdRef.current += 1;
+      setResults(cached);
+      setError(null);
+      setIsLoading(false);
+      setHasSearched(true);
+      setActiveIndex(cached.length > 0 ? 0 : -1);
+      return;
+    }
+
     const controller = new AbortController();
     const currentRequestId = ++requestIdRef.current;
 
@@ -95,7 +106,7 @@ export function SearchBar({
           setIsLoading(false);
         }
       }
-    }, 300);
+    }, 180);
 
     return () => {
       window.clearTimeout(timer);

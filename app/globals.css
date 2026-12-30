@@ -113,7 +113,7 @@ html.dark .skyora-scroll::-webkit-scrollbar-thumb:hover {
 }
 
 .skyora-fade-in {
-  animation: skyoraFadeUp 280ms ease-out both;
+  animation: skyoraFadeUp 180ms ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {
